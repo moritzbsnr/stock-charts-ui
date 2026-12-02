@@ -21,19 +21,37 @@
       --chart-flaeche-unten: rgba(124, 58, 237, 0.02);
       --chart-fadenkreuz: #4b4b63;
       --chart-fehler: #f87171;
+      --chart-plus: #4ade80;
+      --chart-minus: #f87171;
+
+      /* Chart-Höhe passend zum Fenster: Fensterhöhe minus Platz für alles
+         andere (Kopf, Suche, Kacheln, mit Puffer für den Vergleich),
+         aber mindestens 260 px und höchstens 480 px. */
+      --chart-hoehe: clamp(260px, 100vh - 360px, 480px);
     }
 
     body {
       max-width: 960px;
       margin: 0 auto;
-      padding: 2rem 1rem;
+      padding: 1.25rem 1rem;
       background: var(--seite-hintergrund);
       color: var(--chart-text);
       font-family: system-ui, sans-serif;
     }
 
+    /* Kopfzeile: Überschrift links, Zeitraum-Buttons rechts.
+       Auf schmalen Bildschirmen rutschen die Buttons unter die Überschrift. */
+    .kopf {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
     h1 {
-      margin: 0 0 1.25rem;
+      margin: 0;
       font-size: 1.5rem;
       font-weight: 600;
     }
@@ -71,10 +89,19 @@
 
   <!-- Definitionen der eigenen Web Components (als ES-Module) -->
   <script type="module" src="components/stock-search.js"></script>
+  <script type="module" src="components/zeitraum-auswahl.js"></script>
   <script type="module" src="components/stock-chart.js"></script>
+  <script type="module" src="components/stock-kennzahlen.js"></script>
 </head>
 <body>
-  <h1>Stock-Charts-UI</h1>
+  <header class="kopf">
+    <h1>Stock-Charts-UI</h1>
+
+    <!-- Zeitraum-Buttons: melden das Startdatum per Event "zeitraum-gewaehlt".
+         Beim Start ist bewusst kein Button aktiv: Der Chart zeigt ohne "von"
+         die letzten 30 Handelstage, und das entspricht keinem der Zeiträume. -->
+    <zeitraum-auswahl></zeitraum-auswahl>
+  </header>
 
   <div class="steuerung">
     <!-- Eingabefeld für die Aktie: meldet das gewählte Symbol per Event "symbol-gewaehlt" -->
@@ -89,8 +116,12 @@
     <button type="button" id="vergleich-entfernen" hidden>Vergleich entfernen</button>
   </div>
 
-  <!-- Chart: zeigt den Kursverlauf für "symbol" und optional für "vergleich" -->
+  <!-- Chart: zeigt den Kursverlauf für "symbol" und optional für "vergleich",
+       ab dem Datum in "von" (ohne: die letzten 30 Tage) -->
   <stock-chart symbol="AAPL"></stock-chart>
+
+  <!-- Kennzahlen-Kacheln: bekommen die Kurse, die der Chart geladen hat -->
+  <stock-kennzahlen></stock-kennzahlen>
 
   <script type="module">
     // Die Komponenten kennen sich nicht. Die Seite verbindet sie:
@@ -98,9 +129,21 @@
     const chart = document.querySelector('stock-chart');
     const vergleichSuche = document.querySelector('#vergleich-suche');
     const entfernen = document.querySelector('#vergleich-entfernen');
+    const kennzahlen = document.querySelector('stock-kennzahlen');
+
+    // Hat der Chart Kurse geladen, bekommen die Kacheln dieselben Daten.
+    // Property statt Attribut, weil es Listen sind und kein Text.
+    // Bei einem Fehler ist event.detail null, dann leeren sich die Kacheln.
+    chart.addEventListener('kurse-geladen', (event) => {
+      kennzahlen.daten = event.detail;
+    });
 
     document.querySelector('#suche').addEventListener('symbol-gewaehlt', (event) => {
       chart.setAttribute('symbol', event.detail.symbol);
+    });
+
+    document.querySelector('zeitraum-auswahl').addEventListener('zeitraum-gewaehlt', (event) => {
+      chart.setAttribute('von', event.detail.von);
     });
 
     vergleichSuche.addEventListener('symbol-gewaehlt', (event) => {
