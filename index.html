@@ -16,6 +16,7 @@
       --chart-text: #e5e5ef;
       --chart-beschriftung: #a1a1b5;
       --chart-linie: #7c3aed;
+      --chart-vergleich: #22d3ee;
       --chart-flaeche-oben: rgba(124, 58, 237, 0.55);
       --chart-flaeche-unten: rgba(124, 58, 237, 0.02);
       --chart-fadenkreuz: #4b4b63;
@@ -37,8 +38,34 @@
       font-weight: 600;
     }
 
-    stock-search {
+    /* Leiste über dem Chart: Suche, Vergleichssuche und Entfernen-Button.
+       Auf schmalen Bildschirmen rutschen die Teile in die nächste Zeile. */
+    .steuerung {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
       margin-bottom: 1rem;
+    }
+
+    .trenner {
+      color: var(--chart-beschriftung);
+      font-size: 0.9rem;
+    }
+
+    #vergleich-entfernen {
+      padding: 0.55rem 1rem;
+      border: 1px solid var(--chart-rahmen);
+      border-radius: 8px;
+      background: none;
+      color: var(--chart-beschriftung);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    #vergleich-entfernen:hover {
+      color: var(--chart-text);
+      border-color: var(--chart-beschriftung);
     }
   </style>
 
@@ -49,19 +76,45 @@
 <body>
   <h1>Stock-Charts-UI</h1>
 
-  <!-- Eingabefeld: meldet das gewählte Symbol per Event "symbol-gewaehlt" -->
-  <stock-search value="AAPL"></stock-search>
+  <div class="steuerung">
+    <!-- Eingabefeld für die Aktie: meldet das gewählte Symbol per Event "symbol-gewaehlt" -->
+    <stock-search id="suche" value="AAPL"></stock-search>
 
-  <!-- Chart: zeigt den Kursverlauf für das Symbol im Attribut "symbol" -->
+    <span class="trenner">vergleichen mit</span>
+
+    <!-- Dieselbe Komponente ein zweites Mal, diesmal für die Vergleichsaktie -->
+    <stock-search id="vergleich-suche"></stock-search>
+
+    <!-- Erscheint erst, wenn ein Vergleich angezeigt wird -->
+    <button type="button" id="vergleich-entfernen" hidden>Vergleich entfernen</button>
+  </div>
+
+  <!-- Chart: zeigt den Kursverlauf für "symbol" und optional für "vergleich" -->
   <stock-chart symbol="AAPL"></stock-chart>
 
   <script type="module">
-    // Die beiden Komponenten kennen sich nicht. Die Seite verbindet sie:
+    // Die Komponenten kennen sich nicht. Die Seite verbindet sie:
     // Wird ein Symbol gewählt, setzt sie es als Attribut am Chart.
     const chart = document.querySelector('stock-chart');
+    const vergleichSuche = document.querySelector('#vergleich-suche');
+    const entfernen = document.querySelector('#vergleich-entfernen');
 
-    document.querySelector('stock-search').addEventListener('symbol-gewaehlt', (event) => {
+    document.querySelector('#suche').addEventListener('symbol-gewaehlt', (event) => {
       chart.setAttribute('symbol', event.detail.symbol);
+    });
+
+    vergleichSuche.addEventListener('symbol-gewaehlt', (event) => {
+      chart.setAttribute('vergleich', event.detail.symbol);
+      entfernen.hidden = false;
+    });
+
+    // Vergleich entfernen: Attribut am Chart löschen und das Feld leeren.
+    // setAttribute statt removeAttribute: Das Feld hatte nie ein value-Attribut,
+    // ein Entfernen würde die Komponente gar nicht benachrichtigen.
+    entfernen.addEventListener('click', () => {
+      chart.removeAttribute('vergleich');
+      vergleichSuche.setAttribute('value', '');
+      entfernen.hidden = true;
     });
   </script>
 </body>

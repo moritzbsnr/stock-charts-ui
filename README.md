@@ -8,6 +8,9 @@ Aktie der letzten 30 Tage als Flächen-Chart im dunklen Design.
 - `<stock-chart>` lädt die Tageskurse über die [Twelve-Data-API](https://twelvedata.com)
   und zeichnet sie mit [TradingView Lightweight Charts](https://tradingview.github.io/lightweight-charts/).
 - `<stock-search>` ist ein Eingabefeld, über das man das Symbol wechselt.
+- Über ein zweites `<stock-search>` lässt sich eine weitere Aktie zum Vergleich
+  einblenden. Beide Linien liegen dann übereinander, die Achse zeigt die
+  Veränderung in Prozent seit dem ersten Tag.
 - Die beiden Komponenten kennen sich nicht. `<stock-search>` meldet das gewählte
   Symbol per Event, und `index.html` setzt es als Attribut am Chart.
 
@@ -28,6 +31,7 @@ Aktie der letzten 30 Tage als Flächen-Chart im dunklen Design.
 | Attribut | Bedeutung |
 |---|---|
 | `symbol` | Aktie, z. B. `AAPL` oder `MSFT`. Ändert sich das Attribut, lädt der Chart neu. |
+| `vergleich` | Zweite Aktie zum Vergleich (optional). Ist es gesetzt, zeigt der Chart beide Linien in Prozent und eine Legende mit der Veränderung. Ohne das Attribut zeigt er wieder Dollar. |
 
 ### `<stock-search>`
 
@@ -50,6 +54,7 @@ die Komponenten anzufassen. Das aktuelle dunkle Theme mit Violett steht in
 | `--chart-text` | Textfarbe |
 | `--chart-beschriftung` | Achsenbeschriftung und Platzhalter |
 | `--chart-linie` | Kurslinie, Button und Preisschild |
+| `--chart-vergleich` | Linie der Vergleichsaktie |
 | `--chart-flaeche-oben` / `--chart-flaeche-unten` | Farbverlauf unter der Linie |
 | `--chart-fadenkreuz` | Fadenkreuz beim Überfahren mit der Maus |
 | `--chart-fehler` | Fehlermeldungen |
