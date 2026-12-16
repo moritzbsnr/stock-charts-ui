@@ -6,6 +6,14 @@ import { API_KEY } from '../config.js';
 // deshalb selbst; die Seite muss davon nichts wissen.
 import './aktien-logo.js';
 
+// Verständliche Meldung zum Fehlercode von Twelve Data.
+function fehlerText(code, symbol) {
+  if (code === 429) return 'API-Limit erreicht. Bitte eine Minute warten.';
+  if (code === 401) return 'Der API-Key ist ungültig oder darf diese Aktie nicht abrufen.';
+  if (code === 400 || code === 404) return `Für „${symbol}“ wurden keine Kurse gefunden.`;
+  return 'Die Kurse konnten nicht geladen werden.';
+}
+
 // Lädt die Tageskurse für ein Symbol von Twelve Data. Ohne Startdatum sind es
 // die letzten 30 Tage, mit Startdatum alle Tage ab diesem Datum.
 // Die Kurse werden in das Format umgewandelt, das Lightweight Charts erwartet.
@@ -24,12 +32,18 @@ async function ladeKurse(symbol, von) {
     url += '&outputsize=30';
   }
 
-  const antwort = await fetch(url);
+  // fetch schlägt nur fehl, wenn gar keine Antwort kommt, z. B. ohne Internet.
+  let antwort;
+  try {
+    antwort = await fetch(url);
+  } catch {
+    throw new Error('Keine Verbindung zu Twelve Data.');
+  }
   const daten = await antwort.json();
 
-  // Twelve Data meldet Fehler mit status "error" und einer Nachricht.
+  // Twelve Data meldet Fehler mit status "error" und einem Fehlercode.
   if (daten.status !== 'ok') {
-    throw new Error(daten.message);
+    throw new Error(fehlerText(daten.code, symbol));
   }
 
   // Die API liefert die neuesten Tage zuerst und die Zahlen als Text.
@@ -260,8 +274,8 @@ class StockChart extends HTMLElement {
       crosshairMarkerBackgroundColor: this.farbeVergleich,
     });
 
-    // autoSize misst den Container erst etwas später. Damit die Kerzen nicht
-    // auf 0 px gestaucht bleiben, bei jeder Größenänderung neu auf die volle Breite verteilen.
+    // autoSize misst den Container erst etwas später. Damit die Linie nicht
+    // auf 0 px gestaucht bleibt, bei jeder Größenänderung neu auf die volle Breite verteilen.
     this.beobachter = new ResizeObserver(() => this.chart.timeScale().fitContent());
     this.beobachter.observe(this.chartContainer);
 
@@ -359,11 +373,11 @@ class StockChart extends HTMLElement {
         return;
       }
 
-      // Vorläufige Fehleranzeige; wird später ausgebaut.
+      // Chart leeren und die Fehlermeldung anzeigen.
       this.vergleichSerie.setData([]);
       this.serie.setData([]);
       this.titelZeigen([{ symbol }]);
-      this.meldung.textContent = 'Fehler: ' + fehler.message;
+      this.meldung.textContent = fehler.message;
 
       // Keine gültigen Daten: Zuhörer sollen ihre alten Werte nicht stehen lassen.
       this.melden(null);

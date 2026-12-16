@@ -8,7 +8,9 @@
 //   event.detail.von       Startdatum, z. B. "2026-09-02"
 
 // Die angebotenen Zeiträume. Monate werden über den Kalender gerechnet,
-// damit "1M" immer genau einen Monat zurückgeht und nicht pauschal 30 Tage.
+// damit "1M" einen Kalendermonat zurückgeht und nicht pauschal 30 Tage.
+// Am Monatsende kann es um einige Tage abweichen, wenn es den Tag nicht gibt
+// (z. B. 31. Februar).
 const ZEITRAEUME = [
   { kuerzel: '1W', tage: 7 },
   { kuerzel: '1M', monate: 1 },

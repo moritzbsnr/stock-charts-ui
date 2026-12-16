@@ -9,7 +9,7 @@
 import { API_KEY } from '../config.js';
 
 // Symbol → Promise mit der Bild-Adresse ('' = kein Logo vorhanden).
-// Ein Promise statt der fertigen Adresse: Fragen Titel und Legende
+// Ein Promise statt der fertigen Adresse: Fragen mehrere Logos
 // gleichzeitig nach demselben Symbol, geht trotzdem nur eine Anfrage raus.
 const zwischenspeicher = new Map();
 
