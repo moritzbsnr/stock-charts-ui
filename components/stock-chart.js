@@ -1,12 +1,10 @@
-// Abhängigkeiten: Lightweight Charts (als ES-Modul vom CDN) und der eigene API-Key.
 import { createChart, AreaSeries, LineSeries, ColorType, LineStyle, PriceScaleMode } from 'https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.mjs';
 import { API_KEY } from '../config.js';
 
-// Der Chart zeigt im Titel <aktien-logo> an und lädt die Komponente
-// deshalb selbst; die Seite muss davon nichts wissen.
+// Logo für den Titel
 import './aktien-logo.js';
 
-// Verständliche Meldung zum Fehlercode von Twelve Data.
+// Fehlercode von Twelve Data als Text
 function fehlerText(code, symbol) {
   if (code === 429) return 'API-Limit erreicht. Bitte eine Minute warten.';
   if (code === 401) return 'Der API-Key ist ungültig oder darf diese Aktie nicht abrufen.';
@@ -14,10 +12,7 @@ function fehlerText(code, symbol) {
   return 'Die Kurse konnten nicht geladen werden.';
 }
 
-// Lädt die Tageskurse für ein Symbol von Twelve Data. Ohne Startdatum sind es
-// die letzten 30 Tage, mit Startdatum alle Tage ab diesem Datum.
-// Die Kurse werden in das Format umgewandelt, das Lightweight Charts erwartet.
-// Für die Flächen-Darstellung reicht der Schlusskurs (close) jedes Tages.
+// Tageskurse laden: ab "von", sonst die letzten 30 Tage
 async function ladeKurse(symbol, von) {
   let url = 'https://api.twelvedata.com/time_series'
     + '?symbol=' + encodeURIComponent(symbol)
@@ -25,14 +20,13 @@ async function ladeKurse(symbol, von) {
     + '&apikey=' + encodeURIComponent(API_KEY);
 
   if (von) {
-    // 5000 ist das Maximum der API. Begrenzt wird hier über das Startdatum,
-    // ein Jahr sind nur rund 250 Handelstage.
+    // Maximum der API, begrenzt wird über das Datum
     url += '&start_date=' + encodeURIComponent(von) + '&outputsize=5000';
   } else {
     url += '&outputsize=30';
   }
 
-  // fetch schlägt nur fehl, wenn gar keine Antwort kommt, z. B. ohne Internet.
+  // schlägt nur fehl, wenn gar keine Antwort kommt
   let antwort;
   try {
     antwort = await fetch(url);
@@ -41,15 +35,11 @@ async function ladeKurse(symbol, von) {
   }
   const daten = await antwort.json();
 
-  // Twelve Data meldet Fehler mit status "error" und einem Fehlercode.
   if (daten.status !== 'ok') {
     throw new Error(fehlerText(daten.code, symbol));
   }
 
-  // Die API liefert die neuesten Tage zuerst und die Zahlen als Text.
-  // Lightweight Charts braucht aufsteigende Daten und echte Zahlen.
-  // Hoch, Tief und Volumen zeichnet der Chart nicht, sie werden aber
-  // für die Kennzahlen mitgegeben.
+  // Die API liefert Text und den neuesten Tag zuerst, der Chart braucht Zahlen und den ältesten zuerst
   return daten.values
     .map((tag) => ({
       time: tag.datetime,
@@ -61,14 +51,11 @@ async function ladeKurse(symbol, von) {
     .reverse();
 }
 
-// Lightweight Charts bekommt nur Datum und Schlusskurs.
 function nurSchlusskurse(kurse) {
   return kurse.map((tag) => ({ time: tag.time, value: tag.value }));
 }
 
-// Symbol → Promise mit dem vollen Firmennamen ('' = keiner gefunden).
-// Die Symbolsuche von Twelve Data kostet keine API-Credits; der Speicher
-// verhindert trotzdem doppelte Anfragen für dasselbe Symbol.
+// Symbol → Firmenname, damit nicht doppelt gefragt wird
 const firmennamen = new Map();
 
 function ladeFirmenname(symbol) {
@@ -81,13 +68,13 @@ function ladeFirmenname(symbol) {
     const anfrage = fetch(url)
       .then((antwort) => antwort.json())
       .then((daten) => {
-        // Wie in der Suche: nur US-Börsen, und das Symbol muss genau passen.
+        // nur US-Börsen, Symbol muss genau passen
         const treffer = (daten.data || []).find((eintrag) => eintrag.symbol === symbol
           && eintrag.country === 'United States');
         return treffer ? treffer.instrument_name : '';
       })
       .catch(() => {
-        // Beim nächsten Mal neu versuchen; bis dahin bleibt der Ticker stehen.
+        // beim nächsten Mal neu versuchen
         firmennamen.delete(symbol);
         return '';
       });
@@ -96,11 +83,9 @@ function ladeFirmenname(symbol) {
   return firmennamen.get(symbol);
 }
 
-// Zusätze am Ende des Namens, die für die Anzeige nicht nötig sind.
 const ZUSAETZE = /[,\s]+(inc\.?|corp\.?|corporation|co\.?|company|ltd\.?|limited|plc|holdings?|group|class [a-z]|common stock|ordinary shares|capital stock|shares)$/i;
 
-// "Apple Inc." → "Apple", "Alphabet Inc. Class A Common Stock" → "Alphabet".
-// Kürzere Namen, damit beim Vergleich zwei nebeneinander passen.
+// "Apple Inc." → "Apple"
 function kurzname(name) {
   let kurz = name.trim();
   while (ZUSAETZE.test(kurz)) {
@@ -109,14 +94,12 @@ function kurzname(name) {
   return kurz || name;
 }
 
-// Liest eine CSS-Variable vom Element. So lassen sich die Farben des Charts
-// von außen per CSS festlegen, obwohl Lightweight Charts selbst kein CSS kennt.
+// CSS-Variable lesen, Lightweight Charts kann kein CSS
 function cssVariable(element, name, ersatz) {
   return getComputedStyle(element).getPropertyValue(name).trim() || ersatz;
 }
 
-// Berechnet, um wie viel Prozent sich der Kurs vom ersten bis zum letzten Tag
-// verändert hat. Bei weniger als zwei Tagen gibt es keinen Wert (NaN).
+// Veränderung vom ersten bis zum letzten Tag in Prozent
 function veraenderung(kurse) {
   if (kurse.length < 2) {
     return NaN;
@@ -124,7 +107,7 @@ function veraenderung(kurse) {
   return (kurse[kurse.length - 1].value / kurse[0].value - 1) * 100;
 }
 
-// Prozentwert als Text, z. B. "+4,2 %" oder "-1,3 %".
+// z. B. "+4,2 %"
 function prozentText(wert) {
   return wert.toLocaleString('de-DE', {
     minimumFractionDigits: 1,
@@ -134,20 +117,15 @@ function prozentText(wert) {
 }
 
 class StockChart extends HTMLElement {
-  // Der Browser meldet Änderungen nur für Attribute, die hier aufgeführt sind.
-  // "vergleich" ist optional: ist es gesetzt, wird eine zweite Aktie eingezeichnet.
-  // "von" ist optional: ein Startdatum wie "2026-09-02". Ohne zeigt der Chart 30 Tage.
+  // Bei diesen Attributen ruft der Browser attributeChangedCallback auf
   static observedAttributes = ['symbol', 'vergleich', 'von'];
 
   constructor() {
     super();
 
-    // Shadow DOM: eigener, gekapselter Bereich für HTML und CSS der Komponente.
     const shadow = this.attachShadow({ mode: 'open' });
     shadow.innerHTML = `
       <style>
-        /* Alle Farben kommen aus CSS-Variablen; die Werte nach dem Komma
-           sind die Vorgabe, falls die Seite nichts festlegt. */
         :host {
           display: block;
           padding: 1.25rem 1.25rem 0.75rem;
@@ -157,8 +135,7 @@ class StockChart extends HTMLElement {
           color: var(--chart-text, #e5e5ef);
           font-family: system-ui, sans-serif;
         }
-        /* Titel: ein Eintrag pro Aktie. Beim Vergleich stehen beide
-           gleich groß nebeneinander (auf schmalen Bildschirmen untereinander). */
+        /* ein Eintrag pro Aktie */
         .titel {
           display: flex;
           flex-wrap: wrap;
@@ -185,15 +162,13 @@ class StockChart extends HTMLElement {
         .minus {
           color: var(--chart-minus, #f87171);
         }
-        /* Farbiger Punkt nur beim Vergleich, in der Farbe der Linie. */
+        /* nur beim Vergleich */
         .punkt {
           flex: none;
           width: 0.6rem;
           height: 0.6rem;
           border-radius: 50%;
         }
-        /* Die Höhe kann die Seite über --chart-hoehe festlegen, z. B. passend
-           zur Fensterhöhe. autoSize sorgt dafür, dass der Chart mitwächst. */
         .chart {
           height: var(--chart-hoehe, 400px);
         }
@@ -203,7 +178,6 @@ class StockChart extends HTMLElement {
           font-size: 0.9rem;
           color: var(--chart-fehler, #f87171);
         }
-        /* Ohne Fehler keine leere Zeile über dem Chart. */
         .meldung:empty {
           display: none;
         }
@@ -218,20 +192,18 @@ class StockChart extends HTMLElement {
     this.chartContainer = shadow.querySelector('.chart');
   }
 
-  // Wird aufgerufen, sobald das Element in die Seite eingefügt wurde.
+  // Element wurde in die Seite eingefügt
   connectedCallback() {
-    // Farben aus den CSS-Variablen der Seite lesen (mit dunklen Vorgaben).
     const farbe = (name, ersatz) => cssVariable(this, name, ersatz);
     const hintergrund = farbe('--chart-hintergrund', '#000');
     const linie = farbe('--chart-linie', '#7c3aed');
     const beschriftung = farbe('--chart-beschriftung', '#a1a1b5');
     const fadenkreuz = farbe('--chart-fadenkreuz', '#4b4b63');
 
-    // Die Linienfarben braucht später auch der Titel (farbige Punkte beim Vergleich).
+    // braucht später auch der Titel
     this.farbeLinie = linie;
     this.farbeVergleich = farbe('--chart-vergleich', '#22d3ee');
 
-    // Chart im Container erzeugen; autoSize passt ihn an die Größe des Containers an.
     this.chart = createChart(this.chartContainer, {
       autoSize: true,
       layout: {
@@ -240,7 +212,6 @@ class StockChart extends HTMLElement {
         fontFamily: 'system-ui, sans-serif',
         attributionLogo: true,
       },
-      // Kein Raster, keine Rahmen: nur die Fläche soll wirken.
       grid: {
         vertLines: { visible: false },
         horzLines: { visible: false },
@@ -253,8 +224,7 @@ class StockChart extends HTMLElement {
       },
     });
 
-    // Flächen-Serie: Linie oben, darunter ein Verlauf, der nach unten ausblendet.
-    // Die gestrichelte Linie mit Preisschild markiert den letzten Kurs.
+    // Fläche für die Hauptaktie
     this.serie = this.chart.addSeries(AreaSeries, {
       lineColor: linie,
       lineWidth: 2,
@@ -265,8 +235,7 @@ class StockChart extends HTMLElement {
       crosshairMarkerBackgroundColor: linie,
     });
 
-    // Zweite Serie für die Vergleichsaktie: nur eine Linie ohne Fläche,
-    // damit sie die erste nicht verdeckt. Ohne Vergleich bleibt sie leer.
+    // Linie für den Vergleich, sonst leer
     this.vergleichSerie = this.chart.addSeries(LineSeries, {
       color: this.farbeVergleich,
       lineWidth: 2,
@@ -274,15 +243,14 @@ class StockChart extends HTMLElement {
       crosshairMarkerBackgroundColor: this.farbeVergleich,
     });
 
-    // autoSize misst den Container erst etwas später. Damit die Linie nicht
-    // auf 0 px gestaucht bleibt, bei jeder Größenänderung neu auf die volle Breite verteilen.
+    // Beim Einfügen ist der Container noch 0 px breit, deshalb bei jeder Größenänderung anpassen
     this.beobachter = new ResizeObserver(() => this.chart.timeScale().fitContent());
     this.beobachter.observe(this.chartContainer);
 
     this.aktualisieren();
   }
 
-  // Wird aufgerufen, wenn das Element aus der Seite entfernt wird: Chart aufräumen.
+  // Element wurde entfernt: aufräumen
   disconnectedCallback() {
     this.beobachter.disconnect();
     this.beobachter = null;
@@ -292,22 +260,19 @@ class StockChart extends HTMLElement {
     this.vergleichSerie = null;
   }
 
-  // Wird aufgerufen, wenn sich ein beobachtetes Attribut (symbol oder vergleich) ändert.
   attributeChangedCallback(name, alterWert, neuerWert) {
-    // Den Titel sofort umstellen, nicht erst nach dem Laden.
-    // Prozente und Vergleich kommen dazu, sobald die Kurse da sind.
+    // Titel sofort umstellen, nicht erst nach dem Laden
     if (name === 'symbol') {
       this.titelZeigen([{ symbol: neuerWert }]);
     }
 
-    // Beim ersten Laden der Seite gibt es den Chart noch nicht,
-    // dann übernimmt connectedCallback das Laden.
+    // Beim Start gibt es den Chart noch nicht, dann lädt connectedCallback
     if (this.serie) {
       this.aktualisieren();
     }
   }
 
-  // Lädt die Kurse für das Symbol (und ggf. die Vergleichsaktie) und zeigt sie an.
+  // Kurse laden und anzeigen
   async aktualisieren() {
     const symbol = this.getAttribute('symbol');
     const vergleich = this.getAttribute('vergleich');
@@ -318,16 +283,14 @@ class StockChart extends HTMLElement {
 
     this.meldung.textContent = '';
 
-    // Hat sich während des Ladens ein Attribut geändert oder wurde der Chart
-    // entfernt, ist die Antwort veraltet und wird verworfen.
+    // Wurde inzwischen etwas anderes gewählt?
     const veraltet = () => symbol !== this.getAttribute('symbol')
       || vergleich !== this.getAttribute('vergleich')
       || von !== this.getAttribute('von')
       || !this.serie;
 
     try {
-      // Beide Aktien gleichzeitig und über denselben Zeitraum laden;
-      // ohne Vergleich bleibt die zweite Liste leer.
+      // beide Aktien gleichzeitig laden
       const [kurse, vergleichKurse] = await Promise.all([
         ladeKurse(symbol, von),
         vergleich ? ladeKurse(vergleich, von) : [],
@@ -337,19 +300,16 @@ class StockChart extends HTMLElement {
         return;
       }
 
-      // Reihenfolge wichtig: erst die Vergleichslinie, dann die Hauptlinie.
-      // Andersherum verliert Lightweight Charts beim Entfernen des Vergleichs
-      // die Zeitachse, und der Chart bleibt leer.
+      // Erst die Vergleichslinie setzen! Andersherum bleibt der Chart
+      // nach dem Entfernen des Vergleichs leer.
       this.vergleichSerie.setData(nurSchlusskurse(vergleichKurse));
       this.serie.setData(nurSchlusskurse(kurse));
 
-      // Beim Vergleich zeigt die Achse Prozent statt Dollar. Lightweight Charts
-      // rechnet jede Linie relativ zu ihrem ersten Wert um, beide starten also bei 0 %.
+      // Vergleich in Prozent, sonst Dollar
       this.chart.priceScale('right').applyOptions({
         mode: vergleich ? PriceScaleMode.Percentage : PriceScaleMode.Normal,
       });
 
-      // Ohne Vergleich nur die Aktie; mit Vergleich beide mit Farbe und Prozent.
       if (vergleich) {
         this.titelZeigen([
           { symbol, kurse, farbe: this.farbeLinie },
@@ -361,30 +321,26 @@ class StockChart extends HTMLElement {
 
       this.chart.timeScale().fitContent();
 
-      // Die geladenen Kurse melden, z. B. für <stock-kennzahlen>.
-      // Der Chart weiß nicht, wer zuhört; die Seite entscheidet das.
+      // Kurse an die Seite melden
       this.melden({
         haupt: { symbol, kurse },
         vergleich: vergleich ? { symbol: vergleich, kurse: vergleichKurse } : null,
       });
     } catch (fehler) {
-      // Auch eine veraltete Fehlermeldung ignorieren.
       if (veraltet()) {
         return;
       }
 
-      // Chart leeren und die Fehlermeldung anzeigen.
       this.vergleichSerie.setData([]);
       this.serie.setData([]);
       this.titelZeigen([{ symbol }]);
       this.meldung.textContent = fehler.message;
 
-      // Keine gültigen Daten: Zuhörer sollen ihre alten Werte nicht stehen lassen.
       this.melden(null);
     }
   }
 
-  // Löst "kurse-geladen" aus. detail ist null, wenn das Laden fehlgeschlagen ist.
+  // detail ist null bei einem Fehler
   melden(detail) {
     this.dispatchEvent(new CustomEvent('kurse-geladen', {
       detail,
@@ -393,17 +349,14 @@ class StockChart extends HTMLElement {
     }));
   }
 
-  // Baut den Titel aus einem oder zwei Einträgen neu auf.
-  // Jeder Eintrag: { symbol, kurse?, farbe? }. Mit "farbe" gibt es einen
-  // farbigen Punkt, mit "kurse" die Veränderung in Prozent.
+  // Einträge: { symbol, kurse?, farbe? }
   titelZeigen(eintraege) {
     this.titel.replaceChildren(...eintraege
       .filter((eintrag) => eintrag.symbol)
       .map((eintrag) => this.titelEintrag(eintrag)));
   }
 
-  // Ein Eintrag im Titel: [Punkt] Logo Name Ticker [Prozent].
-  // textContent statt innerHTML: Namen aus der API werden nie als HTML gelesen.
+  // textContent statt innerHTML, damit API-Texte nie als HTML gelesen werden
   titelEintrag({ symbol, kurse, farbe }) {
     const eintrag = document.createElement('span');
     eintrag.className = 'eintrag';
@@ -418,7 +371,7 @@ class StockChart extends HTMLElement {
     const logo = document.createElement('aktien-logo');
     logo.setAttribute('symbol', symbol);
 
-    // Bis der Firmenname da ist, steht der Ticker an seiner Stelle.
+    // Ticker, bis der Firmenname geladen ist
     const name = document.createElement('span');
     name.textContent = symbol;
 
@@ -438,8 +391,6 @@ class StockChart extends HTMLElement {
       eintrag.append(prozent);
     }
 
-    // Name nachladen. Wurde der Titel inzwischen neu gebaut, hängt dieser
-    // Eintrag nicht mehr in der Seite; das Setzen schadet dann nicht.
     ladeFirmenname(symbol).then((vollerName) => {
       if (vollerName) {
         name.textContent = kurzname(vollerName);
@@ -452,5 +403,4 @@ class StockChart extends HTMLElement {
   }
 }
 
-// Das neue HTML-Element <stock-chart> beim Browser registrieren.
 customElements.define('stock-chart', StockChart);

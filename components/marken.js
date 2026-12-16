@@ -1,8 +1,4 @@
-// Bekannte Marken und die Aktie der Firma, zu der sie gehören.
-//
-// Die Suche von Twelve Data findet nur Firmennamen ("Apple" → AAPL).
-// Marken heißen oft anders als die Firma an der Börse ("Google" gehört zu
-// Alphabet), deshalb gibt es für die bekanntesten diese kleine Tabelle.
+// Marken, die anders heißen als die Firma an der Börse
 
 export const MARKEN = [
   { marke: 'Google', symbol: 'GOOGL', firma: 'Alphabet' },

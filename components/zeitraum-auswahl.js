@@ -1,16 +1,6 @@
-// Web Component <zeitraum-auswahl>: Buttonleiste zum Wählen des Zeitraums.
-//
-// Wie <stock-search> kennt sie den Chart nicht. Sie meldet nur per Event,
-// welcher Zeitraum gewählt wurde; die Seite entscheidet, was damit passiert.
-//
-// Event: "zeitraum-gewaehlt" mit
-//   event.detail.zeitraum  Kürzel, z. B. "3M"
-//   event.detail.von       Startdatum, z. B. "2026-09-02"
+// <zeitraum-auswahl>: Buttons für den Zeitraum.
+// Meldet die Auswahl per Event "zeitraum-gewaehlt" (event.detail.zeitraum und .von).
 
-// Die angebotenen Zeiträume. Monate werden über den Kalender gerechnet,
-// damit "1M" einen Kalendermonat zurückgeht und nicht pauschal 30 Tage.
-// Am Monatsende kann es um einige Tage abweichen, wenn es den Tag nicht gibt
-// (z. B. 31. Februar).
 const ZEITRAEUME = [
   { kuerzel: '1W', tage: 7 },
   { kuerzel: '1M', monate: 1 },
@@ -19,8 +9,7 @@ const ZEITRAEUME = [
   { kuerzel: '1J', monate: 12 },
 ];
 
-// Rechnet von heute aus zurück und gibt das Datum als "JJJJ-MM-TT" zurück,
-// so wie es die Twelve-Data-API erwartet.
+// Startdatum als "JJJJ-MM-TT", von heute aus gerechnet
 function startDatum(zeitraum) {
   const datum = new Date();
   if (zeitraum.tage) {
@@ -30,8 +19,7 @@ function startDatum(zeitraum) {
     datum.setMonth(datum.getMonth() - zeitraum.monate);
   }
 
-  // Nicht toISOString(): Das rechnet in UTC und liegt kurz nach Mitternacht
-  // einen Tag daneben. Deshalb das Datum selbst aus der lokalen Zeit bauen.
+  // nicht toISOString(), das rechnet in UTC
   const jahr = datum.getFullYear();
   const monat = String(datum.getMonth() + 1).padStart(2, '0');
   const tag = String(datum.getDate()).padStart(2, '0');
@@ -39,7 +27,6 @@ function startDatum(zeitraum) {
 }
 
 class ZeitraumAuswahl extends HTMLElement {
-  // "value" ist das Kürzel des aktiven Zeitraums, z. B. "1M".
   static observedAttributes = ['value'];
 
   constructor() {
@@ -73,7 +60,7 @@ class ZeitraumAuswahl extends HTMLElement {
         button:hover {
           color: var(--chart-text, #e5e5ef);
         }
-        /* Der aktive Zeitraum wird violett hinterlegt. */
+        /* aktiver Zeitraum */
         button[aria-pressed="true"] {
           background: var(--chart-linie, #7c3aed);
           color: #fff;
@@ -88,7 +75,6 @@ class ZeitraumAuswahl extends HTMLElement {
 
     this.leiste = shadow.querySelector('.leiste');
 
-    // Für jeden Zeitraum einen Button anlegen.
     for (const zeitraum of ZEITRAEUME) {
       const knopf = document.createElement('button');
       knopf.type = 'button';
@@ -97,7 +83,7 @@ class ZeitraumAuswahl extends HTMLElement {
       this.leiste.append(knopf);
     }
 
-    // Ein Klick-Listener für die ganze Leiste statt einem pro Button.
+    // ein Listener für alle Buttons
     this.leiste.addEventListener('click', (event) => {
       const knopf = event.target.closest('button');
       if (knopf) {
@@ -106,21 +92,18 @@ class ZeitraumAuswahl extends HTMLElement {
     });
   }
 
-  // Ändert sich "value", wird der passende Button hervorgehoben.
+  // passenden Button markieren
   attributeChangedCallback(name, alterWert, neuerWert) {
     if (name === 'value') {
-      // aria-pressed zeigt den aktiven Button auch für Screenreader an.
       for (const knopf of this.leiste.children) {
         knopf.setAttribute('aria-pressed', knopf.dataset.kuerzel === neuerWert);
       }
     }
   }
 
-  // Merkt sich den Zeitraum als Attribut und meldet ihn per Event.
   waehlen(kuerzel) {
     const zeitraum = ZEITRAEUME.find((eintrag) => eintrag.kuerzel === kuerzel);
 
-    // Das Attribut spiegelt den Zustand; das Hervorheben erledigt attributeChangedCallback.
     this.setAttribute('value', kuerzel);
 
     this.dispatchEvent(new CustomEvent('zeitraum-gewaehlt', {

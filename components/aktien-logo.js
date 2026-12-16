@@ -1,22 +1,14 @@
-// Web Component <aktien-logo>: kleines rundes Firmenlogo zu einem Aktiensymbol.
-//
-// Das Logo kommt von Twelve Data (/logo). Jede Abfrage kostet einen API-Credit,
-// deshalb wird jedes Symbol nur einmal abgefragt und das Ergebnis gemerkt:
-// im Speicher (für alle <aktien-logo> der Seite) und im localStorage
-// (über das Neuladen der Seite hinweg).
-// Solange kein Logo da ist oder es keins gibt, steht der Anfangsbuchstabe da.
+// <aktien-logo>: rundes Firmenlogo, ohne Logo der Anfangsbuchstabe.
+// Jede Abfrage kostet einen API-Credit, deshalb wird die Adresse gespeichert.
 
 import { API_KEY } from '../config.js';
 
-// Symbol → Promise mit der Bild-Adresse ('' = kein Logo vorhanden).
-// Ein Promise statt der fertigen Adresse: Fragen mehrere Logos
-// gleichzeitig nach demselben Symbol, geht trotzdem nur eine Anfrage raus.
+// Promise speichern, damit gleichzeitige Anfragen nur einmal rausgehen
 const zwischenspeicher = new Map();
 
 const SPEICHER_PREFIX = 'aktien-logo:';
 
-// localStorage kann fehlen oder gesperrt sein (z. B. privater Modus),
-// dann klappt es eben nur ohne Speichern.
+// localStorage kann gesperrt sein, z. B. im privaten Modus
 function gespeichert(symbol) {
   try {
     return localStorage.getItem(SPEICHER_PREFIX + symbol);
@@ -29,13 +21,11 @@ function speichern(symbol, adresse) {
   try {
     localStorage.setItem(SPEICHER_PREFIX + symbol, adresse);
   } catch {
-    // nicht schlimm, dann wird beim nächsten Laden neu gefragt
+    // dann eben ohne Speichern
   }
 }
 
-// Fragt Twelve Data nach der Bild-Adresse des Logos.
-// Die API liefert nur die Adresse; das Bild selbst lädt der Browser
-// danach ganz normal, ohne API-Key und ohne Credit.
+// Die API liefert nur die Adresse, das Bild lädt der Browser
 async function frageLogoAb(symbol) {
   const url = 'https://api.twelvedata.com/logo'
     + '?symbol=' + encodeURIComponent(symbol)
@@ -44,14 +34,13 @@ async function frageLogoAb(symbol) {
   const antwort = await fetch(url);
   const daten = await antwort.json();
 
-  // Fehler (z. B. Limit erreicht) nicht merken, sonst bliebe das Logo für immer weg.
+  // Fehler nicht speichern, sonst fehlt das Logo für immer
   if (daten.status === 'error') {
     throw new Error(daten.message);
   }
   return daten.url || '';
 }
 
-// Liefert die Bild-Adresse: aus dem localStorage, aus dem Speicher oder neu abgefragt.
 function logoAdresse(symbol) {
   const bekannt = gespeichert(symbol);
   if (bekannt !== null) {
@@ -65,7 +54,7 @@ function logoAdresse(symbol) {
         return adresse;
       })
       .catch(() => {
-        // Beim nächsten Mal neu versuchen; bis dahin den Buchstaben zeigen.
+        // beim nächsten Mal neu versuchen
         zwischenspeicher.delete(symbol);
         return '';
       });
@@ -83,7 +72,6 @@ class AktienLogo extends HTMLElement {
     const shadow = this.attachShadow({ mode: 'open' });
     shadow.innerHTML = `
       <style>
-        /* Größe von außen über --logo-groesse einstellbar. */
         :host {
           display: inline-flex;
           flex: none;
@@ -91,8 +79,7 @@ class AktienLogo extends HTMLElement {
           height: var(--logo-groesse, 1.5rem);
           vertical-align: middle;
         }
-        /* Weißer Kreis: Viele Logos sind dunkel (z. B. Apple)
-           und wären auf dem schwarzen Hintergrund unsichtbar. */
+        /* weißer Kreis, weil viele Logos dunkel sind */
         img {
           width: 100%;
           height: 100%;
@@ -123,7 +110,6 @@ class AktienLogo extends HTMLElement {
     this.buchstabe = shadow.querySelector('.buchstabe');
     this.bild = shadow.querySelector('img');
 
-    // Erst wenn das Bild wirklich geladen ist, den Buchstaben ersetzen.
     this.bild.addEventListener('load', () => {
       this.bild.hidden = false;
       this.buchstabe.hidden = true;
@@ -136,7 +122,7 @@ class AktienLogo extends HTMLElement {
     }
   }
 
-  // Zeigt zuerst den Buchstaben und lädt dann das Logo nach.
+  // erst der Buchstabe, dann das Logo
   async laden(symbol) {
     this.bild.hidden = true;
     this.bild.removeAttribute('src');
@@ -149,7 +135,7 @@ class AktienLogo extends HTMLElement {
 
     const adresse = await logoAdresse(symbol);
 
-    // Inzwischen ein anderes Symbol? Dann ist dieses Logo veraltet.
+    // inzwischen ein anderes Symbol?
     if (symbol !== this.getAttribute('symbol') || !adresse) {
       return;
     }

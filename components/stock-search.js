@@ -1,24 +1,14 @@
-// Web Component <stock-search>: Eingabefeld, über das man ein Aktiensymbol wählt.
-//
-// Die Komponente kennt <stock-chart> nicht. Sie meldet nur per Event, welches
-// Symbol gewählt wurde; die Seite entscheidet, was damit passiert.
-//
-// Event: "symbol-gewaehlt" mit event.detail.symbol, z. B. "MSFT".
-//
-// Beim Tippen schlägt sie passende Aktien vor: zuerst bekannte Marken aus
-// marken.js, danach Treffer aus der Symbolsuche von Twelve Data.
+// <stock-search>: Suchfeld mit Vorschlägen.
+// Meldet die Auswahl per Event "symbol-gewaehlt" (event.detail.symbol).
 
 import { API_KEY } from '../config.js';
 import { MARKEN } from './marken.js';
 
-// So viele Vorschläge werden höchstens angezeigt.
 const MAX_VORSCHLAEGE = 6;
 
-// Nur diese Arten von Wertpapieren werden vorgeschlagen.
 const ERLAUBTE_TYPEN = ['Common Stock', 'ETF', 'Depositary Receipt'];
 
-// Sucht über Twelve Data nach Aktien, deren Symbol oder Firmenname passt.
-// Der kostenlose Plan deckt nur US-Börsen ab, deshalb wird danach gefiltert.
+// Aktien bei Twelve Data suchen (kostenloser Plan: nur US-Börsen)
 async function sucheSymbole(begriff) {
   const url = 'https://api.twelvedata.com/symbol_search'
     + '?symbol=' + encodeURIComponent(begriff)
@@ -41,7 +31,7 @@ async function sucheSymbole(begriff) {
     }));
 }
 
-// Sucht in der Markentabelle nach Marken, die mit dem Begriff anfangen.
+// Marken, die mit dem Begriff anfangen
 function sucheMarken(begriff) {
   const klein = begriff.toLowerCase();
 
@@ -54,17 +44,14 @@ function sucheMarken(begriff) {
 }
 
 class StockSearch extends HTMLElement {
-  // Der Browser meldet Änderungen nur für Attribute, die hier aufgeführt sind.
   static observedAttributes = ['value'];
 
   constructor() {
     super();
 
-    // Shadow DOM: eigener, gekapselter Bereich für HTML und CSS der Komponente.
     const shadow = this.attachShadow({ mode: 'open' });
     shadow.innerHTML = `
       <style>
-        /* Farben aus denselben CSS-Variablen wie <stock-chart>. */
         :host {
           display: block;
           font-family: system-ui, sans-serif;
@@ -73,8 +60,7 @@ class StockSearch extends HTMLElement {
           display: flex;
           gap: 0.5rem;
         }
-        /* Hält Eingabefeld und Vorschlagsliste zusammen,
-           damit die Liste direkt unter dem Feld erscheint. */
+        /* damit die Liste direkt unter dem Feld liegt */
         .feld {
           position: relative;
           flex: 1;
@@ -116,7 +102,6 @@ class StockSearch extends HTMLElement {
           outline-offset: 2px;
         }
 
-        /* Vorschlagsliste: liegt über dem Chart, direkt unter dem Feld. */
         .vorschlaege {
           position: absolute;
           top: calc(100% + 4px);
@@ -174,27 +159,25 @@ class StockSearch extends HTMLElement {
     this.eingabe = shadow.querySelector('input');
     this.liste = shadow.querySelector('.vorschlaege');
 
-    // Zählt die Suchen mit. So erkennt man, ob eine Antwort noch aktuell ist.
+    // Nummer der letzten Suche, um alte Antworten zu erkennen
     this.sucheNr = 0;
 
-    // Enter im Feld und Klick auf den Button lösen beide "submit" aus.
+    // Enter oder Klick auf den Button
     this.formular.addEventListener('submit', (event) => {
-      // Verhindert, dass der Browser die Seite neu lädt.
+      // Seite nicht neu laden
       event.preventDefault();
       this.waehlen();
     });
 
-    // Bei jeder Eingabe neue Vorschläge suchen.
     this.eingabe.addEventListener('input', () => this.eingabeGeaendert());
 
-    // Esc schließt die Vorschlagsliste.
     this.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
         this.schliessen();
       }
     });
 
-    // Klick auf einen Vorschlag: Symbol übernehmen und wählen.
+    // Klick auf einen Vorschlag
     this.liste.addEventListener('click', (event) => {
       const knopf = event.target.closest('button');
       if (knopf) {
@@ -203,8 +186,7 @@ class StockSearch extends HTMLElement {
       }
     });
 
-    // Klick irgendwo außerhalb der Komponente schließt die Liste.
-    // composedPath() enthält auch Elemente im Shadow DOM.
+    // Klick außerhalb schließt die Liste
     this.klickAussen = (event) => {
       if (!event.composedPath().includes(this)) {
         this.schliessen();
@@ -221,16 +203,13 @@ class StockSearch extends HTMLElement {
     clearTimeout(this.timer);
   }
 
-  // Wird aufgerufen, wenn sich ein beobachtetes Attribut (hier: value) ändert.
-  // So kann die Seite einen Startwert vorgeben: <stock-search value="AAPL">
   attributeChangedCallback(name, alterWert, neuerWert) {
     if (name === 'value') {
       this.eingabe.value = neuerWert ?? '';
     }
   }
 
-  // Wartet nach dem Tippen kurz ab, bevor gesucht wird (Debounce).
-  // So wird nicht bei jedem einzelnen Buchstaben eine Anfrage geschickt.
+  // Erst 300 ms nach dem letzten Tippen suchen (Debounce)
   eingabeGeaendert() {
     clearTimeout(this.timer);
     this.sucheNr++;
@@ -245,11 +224,10 @@ class StockSearch extends HTMLElement {
     this.timer = setTimeout(() => this.vorschlagen(begriff, nr), 300);
   }
 
-  // Sucht Marken und Aktien zum Begriff und zeigt sie als Liste an.
   async vorschlagen(begriff, nr) {
     const marken = sucheMarken(begriff);
 
-    // Schlägt die Suche fehl, werden eben nur die Marken angezeigt.
+    // ohne Antwort nur die Marken zeigen
     let aktien = [];
     try {
       aktien = await sucheSymbole(begriff);
@@ -257,13 +235,12 @@ class StockSearch extends HTMLElement {
       aktien = [];
     }
 
-    // Wurde inzwischen weitergetippt oder die Liste geschlossen,
-    // ist diese Antwort veraltet und wird verworfen.
+    // veraltete Antwort verwerfen
     if (nr !== this.sucheNr) {
       return;
     }
 
-    // Marken zuerst, jedes Symbol nur einmal, höchstens MAX_VORSCHLAEGE.
+    // Marken zuerst, jedes Symbol nur einmal
     const gesehen = new Set();
     const vorschlaege = [];
     for (const vorschlag of [...marken, ...aktien]) {
@@ -276,8 +253,6 @@ class StockSearch extends HTMLElement {
     this.anzeigen(vorschlaege.slice(0, MAX_VORSCHLAEGE));
   }
 
-  // Baut die Vorschlagsliste neu auf.
-  // textContent statt innerHTML: Texte aus der API werden nie als HTML gelesen.
   anzeigen(vorschlaege) {
     if (vorschlaege.length === 0) {
       this.liste.hidden = true;
@@ -308,14 +283,13 @@ class StockSearch extends HTMLElement {
     this.liste.hidden = false;
   }
 
-  // Schließt die Liste und verwirft noch laufende Suchen.
   schliessen() {
     clearTimeout(this.timer);
     this.sucheNr++;
     this.liste.hidden = true;
   }
 
-  // Liest das Symbol aus dem Feld und meldet es per Event.
+  // Symbol aus dem Feld per Event melden
   waehlen() {
     const begriff = this.eingabe.value.trim();
     if (!begriff) {
@@ -324,15 +298,13 @@ class StockSearch extends HTMLElement {
 
     this.schliessen();
 
-    // Ist der Begriff eine bekannte Marke, deren Symbol nehmen ("google" → GOOGL).
+    // "google" → GOOGL
     const marke = MARKEN.find((eintrag) => eintrag.marke.toLowerCase() === begriff.toLowerCase());
 
-    // Symbole werden groß geschrieben.
     const symbol = (marke ? marke.symbol : begriff).toUpperCase();
     this.eingabe.value = symbol;
 
-    // bubbles: das Event steigt im DOM nach oben, man kann es also auch
-    // weiter oben abfangen. composed: es verlässt das Shadow DOM.
+    // composed: Event verlässt das Shadow DOM
     this.dispatchEvent(new CustomEvent('symbol-gewaehlt', {
       detail: { symbol },
       bubbles: true,
@@ -341,5 +313,4 @@ class StockSearch extends HTMLElement {
   }
 }
 
-// Das neue HTML-Element <stock-search> beim Browser registrieren.
 customElements.define('stock-search', StockSearch);
