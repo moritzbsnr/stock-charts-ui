@@ -3,17 +3,14 @@
 ## Überblick
 
 Für dieses Projekt habe ich **Claude Code** (Modell Claude Opus 5.5) als Unterstützung
-beim Programmieren genutzt. Die Ideen für die Funktionen und die Entscheidungen zwischen den
-vorgeschlagenen Varianten stammen von mir. Umsetzungsvorschläge und den größten
+beim Programmieren genutzt. Die meisten Ideen für die Funktionen und die Entscheidungen
+zwischen den vorgeschlagenen Varianten stammen von mir. Umsetzungsvorschläge und den größten
 Teil des Codes hat die KI geliefert.
 
 Gearbeitet habe ich in kleinen Schritten: Vor jedem größeren Schritt hat die KI
 beschrieben, was sie vorhat, und erst nach meiner Zustimmung Dateien angelegt oder
 geändert. Kleine Fehler, die beim Testen auffielen, hat sie direkt behoben und mir
 danach erklärt. Getestet wurde im Browser, teils von mir, teils von der KI.
-
-„Ich“ steht in diesem Dokument für Moritz. Das Suchfeld (22.11.) und das dunkle Theme
-(24.11.) stammen von DKlivee. KI-Einsatz dabei: *von DKlivee zu ergänzen*.
 
 ## Wofür die KI eingesetzt wurde
 

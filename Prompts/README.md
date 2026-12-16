@@ -30,7 +30,7 @@ Wie die KI insgesamt eingesetzt wurde, beschreibt die [AI.md](../AI.md).
 - **Ablauf:** Vor jedem größeren Schritt hat die KI einen Vorschlag gemacht und ihn erst
   nach Zustimmung umgesetzt.
 - **Wortlaut:** Die Prompts (als Zitat eingerückt) sind im Original übernommen. Nur der
-  lokale Dateipfad der Präsentation ist durch `[Präsentation]` ersetzt. „Ziel“,
-  „Kontext“, „Meine Entscheidung“ und „Ergebnis“ wurden nachträglich ergänzt.
+  lokale Dateipfad der Präsentation ist durch `[Präsentation]` ersetzt, und Code in
+  den Zitaten ist als Code formatiert. „Ziel“, „Kontext“, „Meine Entscheidung“ und „Ergebnis“ wurden nachträglich ergänzt.
 - Für die Commits vom 22.11. (Suchfeld) und 24.11. (dunkles Theme) liegen hier keine
   Prompts vor.

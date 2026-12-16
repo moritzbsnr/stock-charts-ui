@@ -183,7 +183,7 @@ Lösung vor und setzte sie nach Zustimmung um. Danach ließ ich mir die Änderun
 > macht es das schwieriger zu erklären?
 
 **Meine Entscheidung:** Die Fehlermeldungen behalten, die Lösung für das Vergleichssymbol wieder
-entfernen, weil sie mir für den Nutzen zu kompliziert war.
+entfernen, weil sie mir zu kompliziert war.
 
 **Ergebnis:** `fehlerText()` in `stock-chart.js` übersetzt die Fehlercodes der API, und eine
 fehlende Verbindung wird gemeldet. Das Verhalten beim Vergleich steht als bekannte Grenze in der
