@@ -158,7 +158,32 @@ beide Aktien.
 |---|---|
 | `symbol` | Aktie, deren Logo angezeigt wird. Gibt es keins, steht der Anfangsbuchstabe da. |
 
-Die Komponente lässt sich auch einzeln über `components/aktien-logo.js` verwenden.
+**Wie es mit dem Chart verbunden ist:** Das Logo steht nicht in `index.html`. `<stock-chart>`
+importiert die Komponente selbst und setzt sie in seinen Titel, vor den Firmennamen:
+
+```js
+const logo = document.createElement('aktien-logo');
+logo.setAttribute('symbol', symbol);
+```
+
+Beim Vergleich gibt es zwei Logos, eins pro Aktie.
+
+**Wie das Bild geladen wird:**
+
+1. Zuerst steht der Anfangsbuchstabe des Symbols da.
+2. Die Komponente schaut im `localStorage` nach, ob die Adresse des Logos schon bekannt ist.
+3. Wenn nicht, fragt sie Twelve Data (`/logo`). Die Antwort enthält nur die Adresse des Bildes.
+   Diese Anfrage kostet einen Credit, danach wird die Adresse gespeichert.
+4. Der Browser lädt das Bild von dieser Adresse, das kostet nichts.
+5. Ist das Bild da, ersetzt es den Buchstaben.
+
+Einzeln lässt sich das Logo auch ohne Chart verwenden:
+
+```html
+<script type="module" src="components/aktien-logo.js"></script>
+
+<aktien-logo symbol="AAPL"></aktien-logo>
+```
 
 ## Aussehen anpassen
 
