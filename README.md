@@ -1,160 +1,219 @@
 # Stock-Charts-UI
 
-Seminarprojekt Web-Komponenten: Eine Web Component zeigt den Kursverlauf einer
-Aktie der letzten 30 Tage als Flächen-Chart im dunklen Design.
+Web Components, mit denen sich Aktienkurse in jeder Webseite anzeigen lassen: ein Chart mit
+Suche, Vergleich zweier Aktien, Zeitraumwahl und Kennzahlen. Reines JavaScript, kein
+Framework und kein Build-Tool.
 
-## Aktueller Stand
+| Komponente | Aufgabe |
+|---|---|
+| `<stock-chart>` | Zeigt den Kursverlauf einer Aktie, optional mit einer zweiten zum Vergleich |
+| `<stock-search>` | Eingabefeld für die Aktie, schlägt beim Tippen passende Aktien und Marken vor |
+| `<zeitraum-auswahl>` | Buttons für den Zeitraum (1W, 1M, 3M, 6M, 1J) |
+| `<stock-kennzahlen>` | Kacheln mit Kurs, Veränderung, Hoch/Tief, Volumen und Schwankung |
+| `<aktien-logo>` | Rundes Firmenlogo, wird von `<stock-chart>` automatisch verwendet |
 
-- `<stock-chart>` lädt die Tageskurse über die [Twelve-Data-API](https://twelvedata.com)
-  und zeichnet sie mit [TradingView Lightweight Charts](https://tradingview.github.io/lightweight-charts/).
-- `<stock-search>` ist ein Eingabefeld, über das man das Symbol wechselt.
-- Über ein zweites `<stock-search>` lässt sich eine weitere Aktie zum Vergleich
-  einblenden. Beide Linien liegen dann übereinander, die Achse zeigt die
-  Veränderung in Prozent seit dem ersten Tag.
-- `<zeitraum-auswahl>` ist eine Buttonleiste (1W, 1M, 3M, 6M, 1J), über die man
-  den angezeigten Zeitraum wechselt.
-- `<stock-kennzahlen>` zeigt unter dem Chart Kacheln mit Kennzahlen (letzter Kurs,
-  Veränderung, Hoch/Tief, Volumen, Schwankung), beim Vergleich für beide Aktien.
-  Sie rechnet mit den Kursen, die der Chart ohnehin geladen hat, und braucht
-  deshalb keine eigenen API-Anfragen.
-- Die Komponenten kennen sich nicht. `<stock-search>` und `<zeitraum-auswahl>`
-  melden ihre Auswahl per Event, und `index.html` setzt sie als Attribut am Chart.
-  Der Chart meldet seine geladenen Kurse ebenfalls per Event, und `index.html`
-  gibt sie an `<stock-kennzahlen>` weiter.
+Die Kurse kommen von [Twelve Data](https://twelvedata.com), gezeichnet werden sie mit
+[TradingView Lightweight Charts](https://tradingview.github.io/lightweight-charts/).
+
+Weitere Dokumente: [Implementation.md](Implementation.md) für Entwickler, die die Komponenten
+erweitern wollen, und [AI.md](AI.md) zum Einsatz von KI.
+
+## Demo starten
+
+1. Das Repository klonen oder herunterladen.
+2. Einen kostenlosen API-Key bei [Twelve Data](https://twelvedata.com) anlegen.
+3. `config.example.js` nach `config.js` kopieren und den Key eintragen.
+4. Den Ordner über einen lokalen Server öffnen, z. B. mit der VS-Code-Erweiterung
+   **Live Server**. Ein Doppelklick auf `index.html` reicht nicht, weil ES-Module nicht über
+   `file://` funktionieren.
+
+> **Hinweis:** `config.js` steht in `.gitignore` und landet nicht im Repository. Im Browser ist
+> der Key trotzdem in den DevTools sichtbar, weil die Seite die API direkt aufruft.
+
+## In die eigene Seite einbauen
+
+Den Ordner `components` und die eigene `config.js` nebeneinander in das Projekt kopieren:
+
+```text
+meine-seite.html
+config.js
+components/
+```
+
+### Nur der Chart
 
 ```html
-<stock-search value="AAPL"></stock-search>
+<script type="module" src="components/stock-chart.js"></script>
+
 <stock-chart symbol="AAPL"></stock-chart>
+```
+
+### Mehrere Komponenten verbinden
+
+Die Komponenten kennen sich nicht. Sie melden Änderungen per Event, und die Seite gibt sie an
+die anderen weiter. So lassen sie sich frei kombinieren:
+
+```html
+<script type="module" src="components/stock-search.js"></script>
+<script type="module" src="components/zeitraum-auswahl.js"></script>
+<script type="module" src="components/stock-chart.js"></script>
+<script type="module" src="components/stock-kennzahlen.js"></script>
+
+<stock-search value="AAPL"></stock-search>
+<zeitraum-auswahl></zeitraum-auswahl>
+<stock-chart symbol="AAPL"></stock-chart>
+<stock-kennzahlen></stock-kennzahlen>
 
 <script type="module">
   const chart = document.querySelector('stock-chart');
+  const kennzahlen = document.querySelector('stock-kennzahlen');
+
+  // Suche → Chart
   document.querySelector('stock-search').addEventListener('symbol-gewaehlt', (event) => {
     chart.setAttribute('symbol', event.detail.symbol);
+  });
+
+  // Zeitraum → Chart
+  document.querySelector('zeitraum-auswahl').addEventListener('zeitraum-gewaehlt', (event) => {
+    chart.setAttribute('von', event.detail.von);
+  });
+
+  // Chart → Kennzahlen
+  chart.addEventListener('kurse-geladen', (event) => {
+    kennzahlen.daten = event.detail;
   });
 </script>
 ```
 
+### Zwei Aktien vergleichen
+
+```html
+<stock-chart symbol="AAPL" vergleich="MSFT"></stock-chart>
+```
+
+Beide Linien liegen übereinander, und die Achse zeigt die Veränderung in Prozent seit dem
+ersten Tag. `chart.removeAttribute('vergleich')` beendet den Vergleich. Ein vollständiges
+Beispiel mit zweitem Suchfeld steht in [index.html](index.html).
+
+## Referenz
+
 ### `<stock-chart>`
 
-| Attribut / Event | Bedeutung |
+| Attribut | Bedeutung |
 |---|---|
-| `symbol` | Aktie, z. B. `AAPL` oder `MSFT`. Ändert sich das Attribut, lädt der Chart neu. Im Titel stehen Logo, Firmenname und Ticker. |
-| `vergleich` | Zweite Aktie zum Vergleich (optional). Ist es gesetzt, zeigt der Chart beide Linien in Prozent, und im Titel stehen beide Aktien gleich groß nebeneinander, jeweils mit der Veränderung im Zeitraum. Ohne das Attribut zeigt er wieder Dollar. |
-| `von` | Startdatum wie `2026-09-02` (optional). Der Chart zeigt alle Tageskurse ab diesem Datum, auch für die Vergleichsaktie. Ohne das Attribut sind es die letzten 30 Tage. |
-| `kurse-geladen` | Event nach jedem Laden. `event.detail` ist `{ haupt: { symbol, kurse }, vergleich: { symbol, kurse } \| null }`. Jeder Tag in `kurse` hat `time`, `value` (Schlusskurs), `hoch`, `tief` und `volumen`. Bei einem Fehler ist `event.detail` `null`. |
+| `symbol` | Aktie in Großbuchstaben, z. B. `AAPL`. Im Titel stehen Logo, Firmenname und Symbol. |
+| `vergleich` | Zweite Aktie zum Vergleich (optional). |
+| `von` | Startdatum, z. B. `2026-09-02` (optional). Ohne Angabe zeigt der Chart die letzten 30 Handelstage. |
+
+Ändert sich eines der Attribute, lädt der Chart automatisch neu.
+
+| Event | Bedeutung |
+|---|---|
+| `kurse-geladen` | Nach jedem Laden. `event.detail` enthält die Kurse, bei einem Fehler `null`. |
+
+Aufbau von `event.detail`:
+
+```js
+{
+  haupt: { symbol: 'AAPL', kurse: [ /* Tage */ ] },
+  vergleich: null   // oder { symbol, kurse } wie bei haupt
+}
+```
+
+Jeder Tag in `kurse` hat `time` (Datum), `value` (Schlusskurs), `hoch`, `tief` und `volumen`.
 
 ### `<stock-search>`
 
 | Attribut / Event | Bedeutung |
 |---|---|
 | `value` | Startwert im Eingabefeld (optional). |
-| `symbol-gewaehlt` | Event beim Absenden (Enter oder Button). Das Symbol steht groß geschrieben in `event.detail.symbol`. |
+| `symbol-gewaehlt` | Event bei Enter, Klick auf „Anzeigen“ oder auf einen Vorschlag. `event.detail.symbol` enthält das Symbol in Großbuchstaben. |
+
+Ab zwei Zeichen erscheinen bis zu sechs Vorschläge. Man kann Symbole, Firmennamen und einige
+bekannte Marken eingeben, zum Beispiel „Google“ für `GOOGL`. Vorgeschlagen werden nur
+Wertpapiere an US-Börsen. `Esc` schließt die Liste.
 
 ### `<zeitraum-auswahl>`
 
 | Attribut / Event | Bedeutung |
 |---|---|
-| `value` | Kürzel des aktiven Zeitraums: `1W`, `1M`, `3M`, `6M` oder `1J` (optional). Wird beim Klick automatisch gesetzt. |
-| `zeitraum-gewaehlt` | Event beim Klick auf einen Button. `event.detail.zeitraum` enthält das Kürzel, `event.detail.von` das daraus berechnete Startdatum, z. B. `2026-09-02`. |
+| `value` | Markierter Zeitraum: `1W`, `1M`, `3M`, `6M` oder `1J` (optional). Wird beim Klick automatisch gesetzt. |
+| `zeitraum-gewaehlt` | Event beim Klick. `event.detail.zeitraum` enthält das Kürzel, `event.detail.von` das Startdatum, z. B. `2026-09-02`. |
+
+`value` markiert nur den Button und löst kein Event aus.
 
 ### `<stock-kennzahlen>`
 
 | Property | Bedeutung |
 |---|---|
-| `daten` | Kurse für die Kacheln, im selben Format wie `event.detail` von `kurse-geladen`. `null` leert die Kacheln. |
+| `daten` | Kurse im Format von `kurse-geladen`. `null` leert die Kacheln. |
 
-`daten` ist eine JavaScript-Property und kein Attribut, weil Attribute nur Text
-enthalten können. Die Seite verbindet beide Komponenten so:
-
-```js
-chart.addEventListener('kurse-geladen', (event) => {
-  kennzahlen.daten = event.detail;
-});
-```
+`daten` ist eine JavaScript-Property und kein Attribut, weil Attribute nur Text enthalten
+können. Die Komponente braucht keine eigenen API-Anfragen. Beim Vergleich zeigt jede Kachel
+beide Aktien.
 
 ### `<aktien-logo>`
 
-Kleines rundes Firmenlogo, das `<stock-chart>` im Titel verwendet. Die Komponente steckt also im Shadow DOM einer anderen Komponente.
-
-| Attribut / Variable | Bedeutung |
+| Attribut | Bedeutung |
 |---|---|
-| `symbol` | Aktie, deren Logo angezeigt wird. Bis das Logo geladen ist (oder wenn es keins gibt), steht der Anfangsbuchstabe da. |
-| `--logo-groesse` | Durchmesser (Vorgabe `1.5rem`). |
+| `symbol` | Aktie, deren Logo angezeigt wird. Gibt es keins, steht der Anfangsbuchstabe da. |
 
-Das Logo kommt in zwei Schritten: Die API (`/logo`) liefert für 1 Credit die
-Adresse des Bildes, danach lädt der Browser das Bild ganz normal ohne Credit.
-Die Adresse wird im `localStorage` gespeichert, deshalb kostet jedes Symbol nur
-beim ersten Mal einen Credit. Tipp für Vorführungen: Die gezeigten Aktien vorher
-einmal im selben Browser aufrufen.
+Die Komponente lässt sich auch einzeln über `components/aktien-logo.js` verwenden.
 
-Den Firmennamen im Titel holt `<stock-chart>` über die Symbolsuche von Twelve
-Data (`/symbol_search`). Diese Abfrage kostet keine Credits. Zusätze wie „Inc.“
-oder „Corp“ werden für die Anzeige weggelassen, der volle Name steht im Tooltip.
+## Aussehen anpassen
 
-### Theme über CSS-Variablen
+Farben und Größen lassen sich über CSS-Variablen ändern, ohne die Komponenten anzufassen.
+Ohne Angaben gilt das dunkle Theme mit Violett.
 
-Alle Komponenten lesen ihre Farben aus CSS-Variablen. CSS-Variablen werden ins
-Shadow DOM vererbt, deshalb kann die Seite das Aussehen von außen ändern, ohne
-die Komponenten anzufassen. Das aktuelle dunkle Theme mit Violett steht in
-`index.html`. Ohne Angaben verwenden die Komponenten dieselben Farben als Vorgabe.
+```css
+:root {
+  --chart-linie: #2563eb;
+  --chart-flaeche-oben: rgba(37, 99, 235, 0.55);
+  --chart-flaeche-unten: rgba(37, 99, 235, 0.02);
+  --chart-hoehe: 300px;
+}
+```
 
 | Variable | Wirkung |
 |---|---|
-| `--chart-hintergrund` | Hintergrund von Chart und Eingabefeld |
-| `--chart-rahmen` | Rahmenfarbe |
-| `--chart-text` | Textfarbe |
-| `--chart-beschriftung` | Achsenbeschriftung und Platzhalter |
-| `--chart-linie` | Kurslinie, Button und Preisschild |
+| `--chart-hintergrund` | Hintergrund von Chart, Eingabefeld und Kacheln |
+| `--chart-rahmen` | Rahmen |
+| `--chart-text` | Text |
+| `--chart-beschriftung` | Achsenbeschriftung, Platzhalter und Überschriften der Kacheln |
+| `--chart-linie` | Kurslinie, Buttons und Preisschild |
 | `--chart-vergleich` | Linie der Vergleichsaktie |
 | `--chart-flaeche-oben` / `--chart-flaeche-unten` | Farbverlauf unter der Linie |
 | `--chart-fadenkreuz` | Fadenkreuz beim Überfahren mit der Maus |
+| `--chart-plus` / `--chart-minus` | Steigende und fallende Werte |
 | `--chart-fehler` | Fehlermeldungen |
-| `--chart-plus` / `--chart-minus` | Steigende und fallende Werte in den Kennzahlen |
-| `--chart-hoehe` | Höhe des Charts (Vorgabe `400px`). `index.html` passt sie mit `clamp()` an die Fensterhöhe an, damit die ganze Seite ohne Scrollen sichtbar ist. |
+| `--chart-hoehe` | Höhe des Charts (Vorgabe `400px`) |
+| `--logo-groesse` | Durchmesser des Logos (Vorgabe `1.5rem`) |
 
-Die Chart-Farben werden beim Einfügen des Elements gelesen. Eine spätere Änderung
-der Variablen wirkt sich auf den Chart erst nach dem Neuladen der Seite aus.
+Der Chart liest seine Farben beim Einfügen in die Seite. Spätere Änderungen wirken dort erst
+nach dem Neuladen.
 
-## Technik
+## Grenzen des kostenlosen API-Plans
 
-- Reines JavaScript als ES-Module, kein Framework und kein Build-Tool
-- Shadow DOM für gekapseltes HTML und CSS
-- Lightweight Charts wird per CDN geladen
-- Kein eigener Server: die Seite ruft die API direkt aus dem Browser auf
+- Erlaubt sind 8 Credits pro Minute und 800 pro Tag. Danach zeigt der Chart eine
+  Fehlermeldung. Nach einer Minute ist das Minutenlimit wieder frei.
+- Jedes Laden der Kurse kostet einen Credit, mit Vergleich zwei.
+- Jedes Logo kostet beim ersten Mal einen Credit, danach ist seine Adresse im Browser
+  gespeichert. Suche und Firmennamen kosten nichts.
+- Für Vorführungen die gezeigten Aktien vorher einmal im selben Browser aufrufen und die Seite
+  nur in einem Tab öffnen.
 
 ## Projektstruktur
 
 ```text
-index.html                  Seite, bindet die Komponenten ein und verbindet sie
-components/stock-chart.js   Web Component <stock-chart>
-components/stock-search.js  Web Component <stock-search>
-components/zeitraum-auswahl.js  Web Component <zeitraum-auswahl>
-components/stock-kennzahlen.js  Web Component <stock-kennzahlen>
-components/aktien-logo.js       Web Component <aktien-logo>
-config.example.js          Vorlage für den API-Key
-AI.md                      Dokumentation zum Einsatz von KI
+index.html                      Demo-Seite, verbindet alle Komponenten
+config.example.js               Vorlage für den API-Key
+components/stock-chart.js       <stock-chart>
+components/stock-search.js      <stock-search>
+components/marken.js            Bekannte Marken für die Suche
+components/zeitraum-auswahl.js  <zeitraum-auswahl>
+components/stock-kennzahlen.js  <stock-kennzahlen>
+components/aktien-logo.js       <aktien-logo>
+Implementation.md               Dokumentation für Entwickler
+AI.md                           Einsatz von KI
+Prompts/                        Prompts zur Codegenerierung
 ```
-
-## Einrichtung
-
-1. Einen kostenlosen API-Key bei [Twelve Data](https://twelvedata.com) anlegen.
-2. `config.example.js` nach `config.js` kopieren und den Key eintragen.
-   `config.js` steht in `.gitignore` und wird nicht ins Repo hochgeladen.
-
-> **Hinweis:** Der Key ist nur vor Git geschützt. Da die Seite die API direkt
-> aufruft, ist er im Browser in den DevTools sichtbar.
-
-## Starten
-
-ES-Module funktionieren nicht über `file://`, deshalb braucht die Seite einen
-lokalen Server, z. B. die VS-Code-Erweiterung **Live Server**
-
-## Einschränkungen (kostenloser Plan)
-
-- 8 API-Anfragen pro Minute, 800 pro Tag
-- Bei Überschreitung antwortet die API mit Fehler 429
-
-## Geplant
-
-- Bessere Fehleranzeige (z.B. Limit erreicht)
-- Optional ein helles Theme
